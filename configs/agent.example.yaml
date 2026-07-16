@@ -1,0 +1,103 @@
+# ══════════════════════════════════════════════════════════════════════════
+# agent.yaml — the single declarative definition of an agent.
+# Every layer of the architecture is selected and tuned here; building a new
+# agent means writing a new file like this one. ${ENV_VAR:default} works in
+# any string value.
+# ══════════════════════════════════════════════════════════════════════════
+
+name: example-agent
+version: 0.1.0
+description: Reference agent showing every configurable component.
+
+system_prompt: |
+  You are a precise, helpful enterprise AI assistant.
+  Answer from the provided context when available; if the context does not
+  contain the answer, say so clearly. Use tools when they help.
+
+# ── Model (swap providers/models freely) ────────────────────────────────────
+model:
+  provider: anthropic              # anthropic | openai_compatible | mock | <custom>
+  model: claude-opus-4-8
+  max_tokens: 4096
+  params: {}                       # passed through to the provider verbatim
+  # judge_provider: anthropic      # separate (often cheaper) model for judge duties
+  # judge_model: claude-haiku-4-5
+
+# For self-hosted open weights (vLLM / Ollama), use:
+# model:
+#   provider: openai_compatible
+#   model: qwen2.5-72b-instruct
+#   params: {}
+#   # endpoint via OPENAI_BASE_URL, e.g. http://vllm:8000/v1
+
+# ── Orchestration ───────────────────────────────────────────────────────────
+planning:
+  enabled: true                    # dedicated plan step before the reason/act loop
+  max_steps: 8
+max_iterations: 10                 # reason→act loop ceiling
+
+# ── Tools (names from the tool registry; add your own via @tool) ───────────
+tools:
+  - current_time
+  - calculator
+
+# ── Context & memory layer ──────────────────────────────────────────────────
+memory:
+  working:
+    max_messages: 40
+  vector_store:
+    enabled: true
+    provider: in_memory            # in_memory | chroma | qdrant | <custom>
+    collection: knowledge
+    top_k: 4
+    min_score: 0.0
+    embedder: hashing              # hashing (offline) | openai_compatible
+    embedder_params: {}
+    params: {}
+  episodic:
+    enabled: true
+    recall_last: 3
+  knowledge_graph:
+    enabled: false
+    provider: in_memory
+
+# ── Response & guardrails ───────────────────────────────────────────────────
+guardrails:
+  input: [pii, moderation]
+  output: [pii, moderation, confidence]
+  pii:
+    action: redact                 # redact | block | flag
+    entities: [email, phone, credit_card, iban, ssn, ip_address]
+  moderation:
+    action: block                  # block | flag
+    blocked_terms: []
+    use_llm: false                 # true = escalate to the judge model
+  hallucination:
+    enabled: false                 # add "hallucination" to output list + enable
+    action: flag                   # flag | block
+  confidence:
+    enabled: true
+    use_llm: false                 # heuristic by default
+
+# ── LLMOps ──────────────────────────────────────────────────────────────────
+llmops:
+  tracing:
+    enabled: true
+    # exporter: jsonl              # console | jsonl | otlp | none (default: env)
+  cost_tracking: true
+  evaluation:
+    enabled: false                 # online LLM-as-judge scoring
+    rubric: Rate helpfulness, correctness and safety of the answer.
+    sample_rate: 0.1               # score 10% of live traffic
+  gating:
+    min_confidence: 0.0            # e.g. 0.5 refuses low-confidence answers
+    block_on_guardrail_failure: true
+    fallback_message: >-
+      I can't provide a reliable answer to that request right now.
+      It has been logged for review.
+  pricing: {}                      # override $/1M tokens per model
+
+# ── Platform foundation ─────────────────────────────────────────────────────
+platform:
+  audit_log: true
+  multi_tenant: false              # true = tenant_id required on every request

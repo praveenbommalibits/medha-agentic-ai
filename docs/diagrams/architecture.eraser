@@ -1,0 +1,90 @@
+// ═══════════════════════════════════════════════════════════════════════
+// Medha Agentic AI — Enterprise AI Agent Architecture
+// Eraser diagram-as-code (https://app.eraser.io → New file → Diagram as code)
+// Paste this whole file, then Export → PNG for LinkedIn.
+// ═══════════════════════════════════════════════════════════════════════
+
+title Medha Agentic AI — Enterprise AI Agent Architecture
+
+// ── 1. INPUTS ────────────────────────────────────────────────────────────
+Inputs [icon: inbox, color: blue] {
+  User Prompt [icon: message-circle]
+  Chat History [icon: clock]
+  System Prompt [icon: terminal]
+  User & System Context [icon: user]
+  Files & Documents [icon: file-text]
+  APIs & Systems [icon: plug]
+}
+
+// ── 2. AGENT ORCHESTRATION ENGINE ───────────────────────────────────────
+Agent Orchestration Engine [icon: cpu, color: purple] {
+  Plan [icon: clipboard-list, label: "PLAN — understand goal, decompose steps"]
+  Reason [icon: brain, label: "REASON — context + memory + tools"]
+  Act [icon: wrench, label: "ACT — invoke tools & APIs"]
+  Respond [icon: message-square, label: "RESPOND — generate answer"]
+}
+
+Tools and Integrations [icon: puzzle, color: purple] {
+  Custom Tools [icon: code, label: "@tool — CRM / ERP / Email / KB / Payments"]
+  Builtin Tools [icon: box, label: "time, calculator, http_get"]
+  Agent as Tool [icon: users, label: "multi-agent: specialists as tools"]
+}
+
+// ── 3. CONTEXT & MEMORY LAYER ────────────────────────────────────────────
+Context and Memory [icon: database, color: green] {
+  Working Memory [icon: layers, label: "short-term: session window"]
+  Vector Store RAG [icon: search, label: "in-memory | Chroma | Qdrant"]
+  Knowledge Graph [icon: git-branch, label: "entities & relations (optional)"]
+  Episodic Memory [icon: history, label: "long-term: past interactions (SQLite)"]
+}
+
+// ── 4. RESPONSE & GUARDRAILS ────────────────────────────────────────────
+Response and Guardrails [icon: shield, color: green] {
+  PII Protection [icon: eye-off, label: "detect / redact / block"]
+  Content Moderation [icon: shield-alert, label: "denylist + LLM judge"]
+  Hallucination Check [icon: search-check, label: "grounding vs retrieved context"]
+  Confidence Scoring [icon: gauge, label: "0..1 score per answer"]
+}
+
+Final Response [icon: send, color: green, label: "FINAL RESPONSE (to user / system)"]
+
+// ── 5. LLMOPS ────────────────────────────────────────────────────────────
+LLMOps [icon: activity, color: blue] {
+  Observability and Tracing [icon: line-chart, label: "spans, tokens, latency, cost — OTLP/JSONL"]
+  Evaluation LLM as Judge [icon: scale, label: "quality, correctness, faithfulness"]
+  Diagnostics [icon: stethoscope, label: "root cause: prompt, RAG, model, tools"]
+  Gating [icon: lock, label: "confidence & safety gates → serve or refuse"]
+  Release and Deploy [icon: rocket, label: "versioned agent.yaml, offline eval gate"]
+}
+
+// ── 6. PLATFORM FOUNDATION ──────────────────────────────────────────────
+Platform Foundation [icon: server, color: orange] {
+  Security and Access [icon: key, label: "API keys → OIDC/JWT"]
+  Audit and Compliance [icon: file-check, label: "append-only audit trail"]
+  Multi-tenancy [icon: building, label: "tenant isolation & namespacing"]
+  Cost and FinOps [icon: dollar-sign, label: "per-request cost tracking"]
+  Model Management [icon: settings, label: "Claude | vLLM | Ollama | any provider"]
+  Scalability [icon: cloud, label: "stateless FastAPI, any cloud / on-prem / air-gapped"]
+}
+
+// ── FLOWS ────────────────────────────────────────────────────────────────
+Inputs > Agent Orchestration Engine: normalized AgentInput
+Plan > Reason
+Reason > Act
+Act > Respond
+Respond > Plan: iterate (max_iterations)
+
+Agent Orchestration Engine <> Tools and Integrations: native tool calling
+Context and Memory > Agent Orchestration Engine: retrieve context (RAG + episodic)
+Agent Orchestration Engine > Context and Memory: persist episodes
+
+Agent Orchestration Engine > Response and Guardrails: draft answer
+Response and Guardrails > Final Response: passed gate
+Response and Guardrails > LLMOps: verdicts & scores
+
+Agent Orchestration Engine > LLMOps: traces, tokens, cost
+LLMOps > Agent Orchestration Engine: gate decision / fallback
+
+Platform Foundation > Inputs: auth & tenancy
+Platform Foundation > LLMOps: audit & cost
+Platform Foundation > Context and Memory: tenant namespacing

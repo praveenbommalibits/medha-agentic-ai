@@ -1,0 +1,64 @@
+# Sample agent: customer-support assistant with RAG knowledge + a custom
+# order-lookup tool. Run it with examples/support_agent/run.py.
+
+name: support-agent
+version: 0.1.0
+description: Customer support assistant with policy knowledge and order lookup.
+
+system_prompt: |
+  You are the customer support assistant for Acme Cloud.
+  Be concise and friendly. Answer policy questions strictly from the provided
+  knowledge context. Use the lookup_order tool whenever the customer mentions
+  an order ID (format ORD-XXXX). Never invent order details or policies.
+
+model:
+  provider: anthropic
+  model: claude-opus-4-8
+  max_tokens: 2048
+
+planning:
+  enabled: false          # single-purpose agent; skip the plan step for latency
+max_iterations: 6
+
+tools:
+  - lookup_order
+  - current_time
+
+memory:
+  working:
+    max_messages: 30
+  vector_store:
+    enabled: true
+    provider: in_memory
+    collection: support-kb
+    top_k: 3
+    embedder: hashing
+  episodic:
+    enabled: true
+    recall_last: 3
+  knowledge_graph:
+    enabled: false
+
+guardrails:
+  input: [pii, moderation]
+  output: [pii, confidence]
+  pii:
+    action: redact
+  moderation:
+    action: block
+    blocked_terms: []
+  confidence:
+    enabled: true
+
+llmops:
+  tracing:
+    enabled: true
+    exporter: console
+  cost_tracking: true
+  gating:
+    min_confidence: 0.0
+    block_on_guardrail_failure: true
+
+platform:
+  audit_log: true
+  multi_tenant: false
