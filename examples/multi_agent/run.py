@@ -27,12 +27,17 @@ POLICY_DOCS = [
 
 
 def specialist_config(
-    name: str, system_prompt: str, provider: str, model: str, tools: list[str] | None = None
+    name: str,
+    system_prompt: str,
+    provider: str,
+    model: str,
+    tools: list[str] | None = None,
+    params: dict | None = None,
 ) -> AgentConfig:
     return AgentConfig.model_validate({
         "name": name,
         "system_prompt": system_prompt,
-        "model": {"provider": provider, "model": model, "max_tokens": 1024},
+        "model": {"provider": provider, "model": model, "max_tokens": 1024, "params": params or {}},
         "planning": {"enabled": False},
         "max_iterations": 4,
         "tools": tools or [],
@@ -52,16 +57,27 @@ async def main() -> None:
                         default="Use ask_policy_researcher and ask_calculator_agent to answer: "
                                 "if a $120 subscription is refunded after 7 of 14 days, how much is returned?")
     parser.add_argument("--mock", action="store_true", help="offline mock LLMs (no API key)")
+    parser.add_argument("--provider", help="anthropic | openai_compatible | mock | <custom>")
+    parser.add_argument("--model", help="coordinator model (e.g. claude-opus-4-8, llama3.2, gpt-4o)")
+    parser.add_argument("--specialist-model", help="specialist model (defaults to coordinator's)")
+    parser.add_argument("--base-url", help="endpoint for openai_compatible (Ollama: http://localhost:11434/v1)")
     args = parser.parse_args()
 
-    provider, model = ("mock", "mock-1") if args.mock else ("anthropic", "claude-opus-4-8")
-    cheap_model = "mock-1" if args.mock else "claude-haiku-4-5"  # specialists can run cheaper
+    if args.mock:
+        provider, model, cheap_model = "mock", "mock-1", "mock-1"
+    else:
+        provider = args.provider or "anthropic"
+        model = args.model or ("claude-opus-4-8" if provider == "anthropic" else "llama3.2")
+        # specialists can run on a cheaper/smaller model than the coordinator
+        default_cheap = "claude-haiku-4-5" if provider == "anthropic" else model
+        cheap_model = args.specialist_model or default_cheap
+    model_params = {"base_url": args.base_url} if args.base_url else {}
 
     # Specialists — note they can use different (cheaper) models than the coordinator
     researcher = Agent(specialist_config(
         "policy-researcher",
         "You answer questions strictly from the provided policy context. Quote the policy.",
-        provider, cheap_model,
+        provider, cheap_model, params=model_params,
     ))
     await researcher.ingest(POLICY_DOCS)
 
@@ -70,6 +86,7 @@ async def main() -> None:
         "You solve numeric questions. Use the calculator tool for arithmetic.",
         provider, cheap_model,
         tools=["calculator"],  # built-in tool, granted only to this specialist
+        params=model_params,
     ))
 
     # Expose the specialists to the coordinator as tools
@@ -95,7 +112,7 @@ async def main() -> None:
             "your specialist tools (ask_policy_researcher for policy facts, ask_calculator_agent "
             "for math), then synthesize one clear answer. Do not answer policy or math yourself."
         ),
-        "model": {"provider": provider, "model": model, "max_tokens": 2048},
+        "model": {"provider": provider, "model": model, "max_tokens": 2048, "params": model_params},
         "planning": {"enabled": True, "max_steps": 5},
         "max_iterations": 8,
         "tools": ["ask_policy_researcher", "ask_calculator_agent"],

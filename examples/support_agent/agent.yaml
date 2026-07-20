@@ -11,9 +11,14 @@ system_prompt: |
   knowledge context. Use the lookup_order tool whenever the customer mentions
   an order ID (format ORD-XXXX). Never invent order details or policies.
 
+# Provider/model are selectable via environment (or run.py --provider/--model):
+#   AGENT_PROVIDER=anthropic          AGENT_MODEL=claude-opus-4-8   (default)
+#   AGENT_PROVIDER=openai_compatible  AGENT_MODEL=llama3.2          (Ollama/vLLM/OpenAI/Azure
+#                                     + OPENAI_BASE_URL, e.g. http://localhost:11434/v1)
+#   AGENT_PROVIDER=mock                                             (offline, no keys)
 model:
-  provider: anthropic
-  model: claude-opus-4-8
+  provider: ${AGENT_PROVIDER:anthropic}
+  model: ${AGENT_MODEL:claude-opus-4-8}
   max_tokens: 2048
 
 planning:

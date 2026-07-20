@@ -34,9 +34,22 @@ pytest -q
 python examples/support_agent/run.py --mock "What is the refund policy?"
 python examples/multi_agent/run.py --mock          # coordinator + specialists
 
-# 3. Run the sample agent for real (needs ANTHROPIC_API_KEY)
+# 3. Run the sample agent for real — pick ANY model:
+
+#    a) Claude (needs ANTHROPIC_API_KEY)
 export ANTHROPIC_API_KEY=sk-ant-...
 python examples/support_agent/run.py "Where is my order ORD-1001?"
+
+#    b) Fully local via Ollama — no API key at all
+ollama pull llama3.2 && ollama serve &
+python examples/support_agent/run.py --provider openai_compatible \
+    --model llama3.2 --base-url http://localhost:11434/v1 "Where is my order ORD-1001?"
+
+#    c) OpenAI / Azure / vLLM / any OpenAI-compatible endpoint
+export OPENAI_API_KEY=... OPENAI_BASE_URL=...   # base URL only for non-OpenAI
+python examples/support_agent/run.py --provider openai_compatible --model gpt-4o "..."
+
+# Same selection works via env vars (no flags): AGENT_PROVIDER / AGENT_MODEL
 
 # 4. Serve over HTTP
 export AGENTIC_CONFIG=configs/agent.example.yaml
